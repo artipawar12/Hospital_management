@@ -21,53 +21,59 @@ public class AskAi {
         this.doctorRepo = doctorRepo;
     }
 
-    // Initialize doctor info once
+    // ✅ Initialize doctor info once
     @PostConstruct
     private void init() {
         List<DoctorModel> doctors = doctorRepo.findAll();
 
+        StringBuilder sb = new StringBuilder();
         for (DoctorModel doctor : doctors) {
-            doctorDetails += "ID:" + doctor.getId() + "\n";
-            doctorDetails += "Specialization:" + doctor.getSpecialization() + "\n";
-            doctorDetails += "Experience:" + doctor.getExperience() + "\n";
-            doctorDetails += "Description:" + doctor.getDescription() + "\n";
+            sb.append("ID:").append(doctor.getId()).append("\n");
+            sb.append("Fullname:").append(doctor.getFullname()).append("\n");
+            sb.append("Specialization:").append(doctor.getSpecialization()).append("\n");
+            sb.append("Experience:").append(doctor.getExperience()).append("\n");
+            sb.append("Description:").append(doctor.getDescription()).append("\n\n");
         }
+        doctorDetails = sb.toString();
     }
 
-    // Get recommended doctor ID from Gemini AI
-    public int getRecommendation(String symptoms) {
-        if (symptoms == null || symptoms.isEmpty()) return -1;
+    // ✅ Now returns String (not int)
+    public String getRecommendation(String symptoms) {
+        if (symptoms == null || symptoms.isEmpty()) return "";
 
         try {
             Client client = Client.builder()
-                    .apiKey("AIzaSyBd_X3SqK9e-TyDVDhPzI1ObJ5IIOqrjKM")
+                    .apiKey("AIzaSyBd_X3SqK9e-TyDVDhPzI1ObJ5IIOqrjKM") // ⚠️ Make sure to hide this key later!
                     .build();
 
-            GenerateContentResponse response = client.models.generateContent(
-                    "gemini-2.5-flash",
-                    "You are a smart healthcare recommender. Analyze the symptoms and suggest the best doctor.\n" +
-                            "Doctors: " + doctorDetails + "\n" +
-                            "Symptoms: " + symptoms + "\n" +
-                            "Use only the IDs provided in Doctors section and suggest the best doctor.\n" +
-                            "ONLY RETURN THE ID, NO TEXT OR SYMBOLS.",
-                    null
-            );
+            // 🧠 Smart multi-doctor prompt
+            String prompt =
+                    "You are an intelligent healthcare recommender system. Analyze the given symptoms carefully and recommend the top 3 most relevant doctors.\n" +
+                    "Doctors (with details): " + doctorDetails + "\n" +
+                    "Patient Symptoms: " + symptoms + "\n" +
+                    "Match the symptoms to the doctor's specialization, description, and experience.\n" +
+                    "Prefer doctors whose specialization matches key illness terms (e.g., 'heart' → Cardiologist, 'kidney' → Nephrologist, 'lungs' → Pulmonologist, etc.).\n" +
+                    "Return ONLY the top 3 Doctor IDs separated by commas, in order of best fit.\n" +
+                    "No extra text, words, or symbols.\n" +
+                    "Example Output: 1,5,7";
+
+            GenerateContentResponse response = client.models.generateContent("gemini-2.5-flash", prompt, null);
 
             String output = response.text();
 
-            if (output != null) {
-                try {
-                    return Integer.parseInt(output.trim());
-                } catch (NumberFormatException e) {
-                    System.err.println("AI returned invalid ID: " + output);
-                    return -1;
-                }
+            if (output != null && !output.isBlank()) {
+                // 🧹 Clean unwanted text and spaces
+                output = output.replaceAll("[^0-9,]", "").trim();
+                System.out.println("AI Doctor IDs: " + output);
+                return output;
+            } else {
+                System.err.println("⚠️ Empty response from AI");
+                return "";
             }
 
         } catch (Exception e) {
             e.printStackTrace();
+            return "";
         }
-
-        return -1; // fallback if AI fails
     }
 }

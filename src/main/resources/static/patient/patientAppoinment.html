@@ -93,13 +93,13 @@ footer { margin-top: auto; background: rgba(0,0,0,0.6); padding: 15px; text-alig
         <label><strong>Address:</strong></label>
         <textarea id="address" rows="2" placeholder="Enter your address..." required></textarea>
 
-        <label><strong>Budget:</strong></label>
-        <input type="number" id="budget" placeholder="Enter your budget (₹)" required>
+        <label><strong>Budget (₹):</strong></label>
+<input type="number" id="budget" placeholder="Enter your budget" required>
 
         <label><strong>Government ID:</strong></label>
         <input type="text" id="govtId" placeholder="Enter Govt. ID (e.g., Aadhaar)" required>
 
-        <label><strong>Doctor ID:</strong></label>
+        <label><strong>Doctor ID Or Name:</strong></label>
         <input type="text" id="doctorId" placeholder="Enter Doctor ID manually" required>
 
         <button type="submit">Book Appointment</button>
@@ -113,7 +113,6 @@ footer { margin-top: auto; background: rgba(0,0,0,0.6); padding: 15px; text-alig
 <footer>
     &copy; 2025 Hospital Management | All Rights Reserved
 </footer>
-
 <script>
 const user = JSON.parse(localStorage.getItem("user"));
 const role = localStorage.getItem("role");
@@ -127,42 +126,76 @@ document.getElementById("logoutBtn").addEventListener("click", () => {
     window.location.href = "patientLogin.html";
 });
 
+let selectedDoctor = null; // <-- store selected doctor data
 async function getDoctorSuggestion() {
     const symptoms = document.getElementById("symptoms").value.trim();
     const div = document.getElementById("doctorSuggestion");
     if (!symptoms) return;
 
-    div.innerHTML = "🔍 Finding the best doctor for you...";
+    div.innerHTML = "🔍 Finding the best doctors for you...";
 
     try {
         const res = await fetch(`http://localhost:8080/api/ai?symptoms=${encodeURIComponent(symptoms)}`);
-        const doctor = await res.json();
+        const doctors = await res.json();
 
-        if (doctor && doctor.fullname) {
-            div.innerHTML = `
-                <div class="doctor-card">
-                    <h3>Suggested Doctor 👩‍⚕️</h3>
-                    <p><strong>ID:</strong> ${doctor.id}</p>
-                    <p><strong>${doctor.fullname}</strong></p>
-                    <p>Specialization: ${doctor.specialization}</p>
-                    <p>Experience: ${doctor.experience} years</p>
-                    <p>Fees: ₹${doctor.fees || doctor.fee || "N/A"}</p>
-                </div>
-            `;
-        } else {
-            div.innerHTML = "⚠️ No suitable doctor found.";
+        if (!doctors || doctors.length === 0) {
+            div.innerHTML = "⚠️ No suitable doctors found.";
+            return;
         }
+
+        // 🩺 Show multiple doctor cards
+        div.innerHTML = `<h3 style="margin-bottom:10px;">Suggested Doctors 👩‍⚕️👨‍⚕️</h3>`;
+
+        doctors.forEach((doctor) => {
+            const card = document.createElement("div");
+            card.classList.add("doctor-card");
+            card.style.cursor = "pointer";
+            card.style.marginBottom = "10px";
+            card.style.background = "rgba(255,255,255,0.1)";
+            card.style.padding = "10px";
+            card.innerHTML = `
+                <p><strong>ID:</strong> ${doctor.id}</p>
+                <p><strong>${doctor.fullname}</strong></p>
+                <p>Specialization: ${doctor.specialization}</p>
+                <p>Experience: ${doctor.experience} years</p>
+                <p>Fees: ₹${doctor.fee || doctor.fees || "N/A"}</p>
+                <p style="color:#00ffae;"><em>👉 Click to select this doctor</em></p>
+            `;
+
+            // 🖱️ On click → auto-fill Doctor name and ID
+            card.addEventListener("click", () => {
+                selectedDoctor = doctor;
+                const docInput = document.getElementById("doctorId");
+                docInput.value = doctor.fullname;
+                docInput.setAttribute("data-doctor-id", doctor.id);
+
+                div.innerHTML = `
+                    <div class="doctor-card" style="background:rgba(255,255,255,0.2);">
+                        <h3>✅ Selected Doctor</h3>
+                        <p><strong>${doctor.fullname}</strong></p>
+                        <p>Specialization: ${doctor.specialization}</p>
+                        <p>Experience: ${doctor.experience} years</p>
+                        <p>Fees: ₹${doctor.fee || doctor.fees || "N/A"}</p>
+                    </div>
+                `;
+            });
+
+            div.appendChild(card);
+        });
     } catch (err) {
-        div.innerHTML = "❌ Error fetching recommendation.";
+        div.innerHTML = "❌ Error fetching doctor recommendations.";
         console.error(err);
     }
 }
 
+
 const form = document.getElementById("appointmentForm");
-const listContainer = document.getElementById("appointmentList");
 
 form.addEventListener("submit", async function(e) {
     e.preventDefault();
+
+    const doctorInput = document.getElementById("doctorId");
+    const backendDoctorId = doctorInput.getAttribute("data-doctor-id") || doctorInput.value;
 
     const appointment = {
         appointmentDate: document.getElementById("appointmentDate").value,
@@ -170,12 +203,12 @@ form.addEventListener("submit", async function(e) {
         address: document.getElementById("address").value,
         budget: document.getElementById("budget").value,
         govtId: document.getElementById("govtId").value,
-        doctorId: document.getElementById("doctorId").value,
+        doctorId: backendDoctorId, // backend me ID jaye
         status: "Pending"
     };
 
     if (!appointment.doctorId) {
-        alert("Please enter Doctor ID before booking!");
+        alert("Please select or enter Doctor ID before booking!");
         return;
     }
 
@@ -189,59 +222,13 @@ form.addEventListener("submit", async function(e) {
         alert(msg);
         form.reset();
         document.getElementById("doctorSuggestion").innerHTML = "";
-        getAppointments();
     } catch (err) {
         alert("Error while saving appointment!");
         console.error(err);
     }
 });
-
-// async function getAppointments() {
-//     try {
-//         const res = await fetch(`http://localhost:8080/appointment/patient/${user.id}`);
-//         const data = await res.json();
-//         listContainer.innerHTML = "<h2>Your Appointments</h2>";
-
-//         if (!data || data.length === 0) {
-//             listContainer.innerHTML += "<p>No appointments found.</p>";
-//             return;
-//         }
-
-//         data.forEach(a => {
-//             const status = a.status || "Pending";
-//             const meetingTime = a.meetingTime ? a.meetingTime : "Not Scheduled Yet";
-//             const doctorName = a.doctor ? a.doctor.fullname : "Doctor";
-
-//             const card = document.createElement("div");
-//             card.classList.add("appointment-card");
-
-//             card.innerHTML = `
-//                 <span class="status-badge ${status === 'Confirmed' ? 'status-confirmed' : 'status-pending'}">
-//                     ${status}
-//                 </span>
-//                 <p><strong>Appointment ID:</strong> ${a.id}</p>
-//                 <p><strong>Date:</strong> ${a.appointmentDate}</p>
-//                 <p><strong>Symptoms:</strong> ${a.symptoms}</p>
-//                 <p><strong>Address:</strong> ${a.address}</p>
-//                 <p><strong>Govt ID:</strong> ${a.govtId}</p>
-               
-//                 <p><strong>Meeting Time:</strong> ${meetingTime}</p>
-//                 ${status === "Confirmed"
-//                     ? `<p style="margin-top:10px; background:#28c76f; color:white; padding:8px; border-radius:6px; text-align:center;">
-//                         ✅ Your appointment has been successfully confirmed by <strong>Dr. ${doctorName}</strong>
-//                       </p>`
-//                     : ""}
-//             `;
-//             listContainer.appendChild(card);
-//         });
-//     } catch (err) {
-//         console.error(err);
-//         listContainer.innerHTML = "<p>Failed to load appointments.</p>";
-//     }
-// }
-
-// getAppointments();
 </script>
+
 
 </body>
 </html>

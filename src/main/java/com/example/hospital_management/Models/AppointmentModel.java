@@ -148,7 +148,8 @@ public class AppointmentModel {
         return doctorId;
     }
 
-    public void setDoctorId(String doctorId) {
+    public void setDoctorId(String doctorId) 
+    {
         this.doctorId = doctorId;
     }
 }

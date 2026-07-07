@@ -39,6 +39,7 @@ public String extractUserName(String token)
     return extractedUserName;
 }
 
+//Optional method to check expiration
 public boolean extractExpiration(String token)
 {
    boolean tokenExpiration = Jwts.parserBuilder()
@@ -50,6 +51,8 @@ public boolean extractExpiration(String token)
    .before(new Date());
    return tokenExpiration;
 }
+
+// Check if token is expired
 public boolean isTokenExpired(String token) {
     return Jwts.parserBuilder()
         .setSigningKey(Secret)
@@ -60,6 +63,7 @@ public boolean isTokenExpired(String token) {
         .before(new Date());
 }
 
+// Validate token
 public boolean validateToken(String token) {
     try {
         String username = extractUserName(token);

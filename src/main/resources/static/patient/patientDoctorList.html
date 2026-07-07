@@ -34,6 +34,7 @@ nav a {
 nav a:hover {
     text-decoration: underline;
 }
+nav div a.active { color: #ffd700; text-decoration: underline; }
 
 /* ===== Header ===== */
 h1 {
@@ -75,7 +76,6 @@ h1 {
 .label {
     font-weight: 600;
 }
-nav div a.active { color: #ffd700; text-decoration: underline; }
 
 /* ===== Button ===== */
 .book-btn {
@@ -136,23 +136,29 @@ const user = JSON.parse(localStorage.getItem('user'));
 const role = localStorage.getItem('role');
 const navLinks = document.getElementById('navLinks');
 
-if (!user || role !== 'patient') {
-    alert("Please login first!");
-    window.location.href = 'patientLogin.html';
-} else {
+if (user && role === 'patient') {
     navLinks.innerHTML = `
-      <a href="patientHome.html">Home</a>
+        <a href="patientHome.html">Home</a>
         <a href="patientDoctorList.html" class="active">Doctor List</a>
         <a href="patientContact.html">Contact</a>
-        <a href="patientAppoinment.html" >Appointments</a>
+        <a href="patientAppoinment.html">Appointments</a>
         <a href="patientProfile.html">Profile</a>
-        <a href="#" id="logoutBtn">Logout</a>
+        <a href="#" id="logoutLink">Logout</a>
     `;
-}
 
-function logout() {
-    localStorage.clear();
-    window.location.href = 'index.html';
+    // 👇 Same logout logic as Contact page
+    const logoutLink = document.getElementById('logoutLink');
+    logoutLink.addEventListener('click', () => {
+        const confirmLogout = confirm("Are you sure you want to logout?");
+        if (confirmLogout) {
+            localStorage.clear();
+            window.location.href = '../index.html'; // logout ke baad main page
+        }
+    });
+
+} else {
+    alert("Please login first!");
+    window.location.href = 'patientLogin.html';
 }
 
 // ===== Fetch Doctors =====
@@ -178,7 +184,6 @@ fetch('http://localhost:8080/api/list')
             <p><span class="label">Experience:</span> ${doc.experience} years</p>
             <p><span class="label">Consultation Fee:</span> ₹${doc.fee}</p>
             <p><span class="label">Description:</span> ${doc.description}</p>
-            
             <button class="book-btn" onclick="bookAppointment(${doc.id})">Book Appointment</button>
         `;
         container.appendChild(card);

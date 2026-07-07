@@ -102,14 +102,20 @@ document.getElementById('patientForm').addEventListener('submit', async (e) => {
         role: "patient"
     };
     try {
-        const res = await fetch('http://localhost:8080/patient/register', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(data)
-        });
-        const result = await res.text();
-        alert(result);
-        window.location.href = 'patientLogin.html';
+       const res = await fetch('http://localhost:8080/patient/register', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+});
+if (!res.ok) {
+    const errText = await res.text();
+    alert("Registration failed: " + errText);
+    return;
+}
+const result = await res.text();
+alert(result);
+window.location.href = 'patientLogin.html';
+
     } catch(err) { console.error(err); alert('Error registering'); }
 });
 </script>
